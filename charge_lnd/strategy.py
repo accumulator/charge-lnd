@@ -214,7 +214,7 @@ def strategy_onchain_fee(channel, policy, **kwargs):
     numblocks = policy.getint('onchain_fee_numblocks', DEFAULT_CONF_TARGET)
     sat_per_byte = lnd.get_fee_estimate(numblocks)
     if sat_per_byte < 1:
-        return (None, None, None, None, None)
+        return strategy_ignore(channel, policy)
     reference_payment = policy.getfloat('onchain_fee_btc', 0.1)
     fee_ppm = int((0.01 / reference_payment) * (223 * sat_per_byte))
 

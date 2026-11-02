@@ -68,8 +68,7 @@ def main():
         if cb and is_defined(chp.circuitbreaker_params):
             cb.apply_params(chp.circuitbreaker_params, channel.remote_pubkey)
 
-        if channel.chan_id in lnd.feereport:
-            (current_base_fee_msat, current_fee_ppm) = lnd.feereport[channel.chan_id]
+        current_base_fee_msat, current_fee_ppm = lnd.feereport.get(channel.chan_id, (None, None))
 
         chan_info = lnd.get_chan_info(channel.chan_id)
         if not chan_info:
@@ -77,6 +76,9 @@ def main():
             continue
 
         my_policy = chan_info.node1_policy if chan_info.node1_pub == my_pubkey else chan_info.node2_policy
+        if current_base_fee_msat is None:
+            current_base_fee_msat = my_policy.fee_base_msat
+            current_fee_ppm = my_policy.fee_rate_milli_msat
 
         min_fee_ppm_delta = policy.getint('min_fee_ppm_delta',0)
 
@@ -127,7 +129,7 @@ def main():
             time_lock_delta_changed or inbound_base_fee_changed or inbound_fee_ppm_changed
 
         chan_status_changed = False
-        if lnd.min_version(0, 13) and channel.active and chp.disabled != my_policy.disabled and policy.get('strategy') != 'ignore':
+        if lnd.min_version(0, 13) and channel.active and is_defined(chp.disabled) and chp.disabled != my_policy.disabled and policy.get('strategy') != 'ignore':
             if not arguments.dry_run:
                 lnd.update_chan_status(channel.chan_id, chp.disabled)
             chan_status_changed = True
@@ -154,7 +156,7 @@ def main():
                 s = 'disabled' if my_policy.disabled else 'enabled'
                 if chan_status_changed:
                     s = s + ' ➜ '
-                    s = s + 'disabled' if chp.disabled else 'enabled'
+                    s = s + ('disabled' if chp.disabled else 'enabled')
                 print("  channel status:          %s" % fmt.col_hi(s))
             if is_defined(chp.base_fee_msat) or arguments.verbose:
                 s = ''

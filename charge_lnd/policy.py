@@ -81,7 +81,9 @@ class Policy:
         return self._get(key, float, default)
 
     def getbool(self, key, default=None):
-        return self._get(key, bool, default)
+        if not key in self.config:
+            return default
+        return str(self.config.get(key)).strip().lower() in ('1', 'true', 'yes', 'on')
 
     def set(self, key, value):
         self.config[key] = value
@@ -321,7 +323,7 @@ class Policies:
             return False
         if 'chan.max_fee_ppm' in config and not config.getint('chan.max_fee_ppm') >= peernode_policy.fee_rate_milli_msat:
             return False
-        if 'chan.disabled' in config and not config.getbool('chan.disabled') == peernode_policy.disabled:
+        if 'chan.disabled' in config and not config.getboolean('chan.disabled') == peernode_policy.disabled:
             return False
 
         info = self.lnd.get_info()
@@ -339,7 +341,9 @@ class Policies:
             fwds = self.lnd.get_forward_history(channel.chan_id, seconds)
 
             age_seconds = age * 10*60 # channel age estimate in seconds from age in blocks
-            if not ('chan.activity_period_ignore_channel_age' in config and not config.getboolean('chan.activity_period_ignore_channel_age')):
+            ignore_age = ('chan.activity_period_ignore_channel_age' in config
+                          and config.getboolean('chan.activity_period_ignore_channel_age'))
+            if not ignore_age:
                 # don't trigger if channel age less than activity_period
                 if age_seconds < seconds:
                     return False
