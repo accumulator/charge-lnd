@@ -1,7 +1,7 @@
 FROM python:3.13-slim
 
 ENV GRPC_LOCATION=127.0.0.1:10009
-ENV LND_DIR=~/.lnd
+ENV LND_DIR=/home/charge/.lnd
 ENV CONFIG_LOCATION=/app/charge.config
 
 ARG USER_ID=1000
