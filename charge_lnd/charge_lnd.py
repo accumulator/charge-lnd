@@ -82,16 +82,22 @@ def main():
 
         min_fee_ppm_delta = policy.getint('min_fee_ppm_delta',0)
 
-        fee_ppm_changed = is_defined(chp.fee_ppm) and current_fee_ppm != chp.fee_ppm and abs(current_fee_ppm - chp.fee_ppm) >= min_fee_ppm_delta
+        fee_ppm_diff = abs(current_fee_ppm - chp.fee_ppm) if is_defined(chp.fee_ppm) else 0
+        fee_ppm_changed = is_defined(chp.fee_ppm) and current_fee_ppm != chp.fee_ppm and fee_ppm_diff >= min_fee_ppm_delta
+        fee_ppm_suppressed = is_defined(chp.fee_ppm) and current_fee_ppm != chp.fee_ppm and fee_ppm_diff < min_fee_ppm_delta
         base_fee_changed = is_defined(chp.base_fee_msat) and current_base_fee_msat != chp.base_fee_msat
 
         min_inbound_fee_ppm_delta = policy.getint('min_inbound_fee_ppm_delta', min_fee_ppm_delta)
         inbound_fee_ppm_changed = inbound_base_fee_changed = False
+        inbound_fee_ppm_desired = None
+        inbound_fee_ppm_suppressed = False
         if lnd.supports_inbound_fees():
             # If there is any definied inbound_level we recalculate the inbound fee rate.
             if is_defined(chp.inbound_level_ppm):
                 chp.inbound_fee_ppm = min(0,
                     chp.inbound_level_ppm - (chp.fee_ppm if fee_ppm_changed else current_fee_ppm))
+
+            inbound_fee_ppm_desired = chp.inbound_fee_ppm if is_defined(chp.inbound_fee_ppm) else None
 
             # We'd like to avoid updating the inbound fee rate if the change is lower than the min delta,
             # even in the case other outbound properties have changed.
@@ -107,9 +113,11 @@ def main():
             # specified required minimum. But we advance the inbound_fee_ppm if it is 0.
             if is_defined(chp.inbound_fee_ppm) \
                 and not inbound_base_fee_changed \
+                and chp.inbound_fee_ppm != my_policy.inbound_fee_rate_milli_msat \
                 and abs(my_policy.inbound_fee_rate_milli_msat - chp.inbound_fee_ppm) < min_inbound_fee_ppm_delta \
                 and chp.inbound_fee_ppm != 0:
 
+                inbound_fee_ppm_suppressed = True
                 chp.inbound_fee_ppm = my_policy.inbound_fee_rate_milli_msat
 
             inbound_fee_ppm_changed = is_defined(chp.inbound_fee_ppm) \
@@ -167,8 +175,9 @@ def main():
                 s = ''
                 if fee_ppm_changed:
                     s = ' ➜ ' + fmt.col_hi(chp.fee_ppm)
-                    if min_fee_ppm_delta > abs(chp.fee_ppm - current_fee_ppm):
-                        s = s + ' (min_fee_ppm_delta=%d)' % min_fee_ppm_delta
+                elif fee_ppm_suppressed:
+                    s = ' ➜ ' + fmt.col_hi(chp.fee_ppm)
+                    s = s + ' (min_fee_ppm_delta=%d)' % min_fee_ppm_delta
                 print("  fee_ppm:                 %s%s" % (fmt.col_hi(current_fee_ppm), s) )
             if is_defined(chp.inbound_base_fee_msat) or arguments.verbose:
                 s = ''
@@ -179,8 +188,9 @@ def main():
                 s = ''
                 if inbound_fee_ppm_changed:
                     s = ' ➜ ' + fmt.col_hi(chp.inbound_fee_ppm)
-                    if min_inbound_fee_ppm_delta > abs(chp.inbound_fee_ppm - my_policy.inbound_fee_rate_milli_msat):
-                        s = s + ' (min_inbound_fee_ppm_delta=%d)' % min_inbound_fee_ppm_delta
+                elif inbound_fee_ppm_suppressed:
+                    s = ' ➜ ' + fmt.col_hi(inbound_fee_ppm_desired)
+                    s = s + ' (min_inbound_fee_ppm_delta=%d)' % min_inbound_fee_ppm_delta
                 print("  inbound_fee_ppm:         %s%s" % (fmt.col_hi(my_policy.inbound_fee_rate_milli_msat), s) )
             if is_defined(chp.min_htlc_msat) or arguments.verbose:
                 s = ''
