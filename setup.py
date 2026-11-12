@@ -28,7 +28,7 @@ setup(
         ],
     keywords='lightning, lnd, bitcoin',
     packages=find_packages(where='.') + find_namespace_packages(where='.', include=['charge_lnd*']),
-    python_requires='>=3.6, <4',
+    python_requires='>=3.8, <4',
     install_requires=['googleapis-common-protos','grpcio','protobuf','six','termcolor','colorama','aiorpcx'],
     entry_points={
         'console_scripts' : ['charge-lnd=charge_lnd.charge_lnd:main']
