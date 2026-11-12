@@ -343,17 +343,12 @@ class Lnd:
         return self.peer_metrics[peerid]
 
     def min_version(self, major, minor, patch=0):
-        p = re.compile("(\d+)\.(\d+)\.(\d+).*")
+        p = re.compile(r"(\d+)\.(\d+)\.(\d+).*")
         m = p.match(self.get_info().version)
         if m is None:
             return False
-        if major > int(m.group(1)):
-            return False
-        if minor > int(m.group(2)):
-            return False
-        if patch > int(m.group(3)):
-            return False
-        return True
+        version = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        return version >= (major, minor, patch)
 
     def update_chan_status(self, chanid, disable):
         chan_info = self.get_chan_info(chanid)
