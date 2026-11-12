@@ -150,6 +150,12 @@ class Lnd:
         self.chan_metrics = {}
         self.peer_metrics = {}
 
+        # Verify connectivity eagerly; callers rely on `valid` before using the stub.
+        try:
+            self.get_info()
+        except grpc.RpcError:
+            self.valid = False
+
     @staticmethod
     def get_credentials(lnd_dir, tls_cert_path, macaroon_path):
         tls_certificate = open(tls_cert_path if tls_cert_path else lnd_dir + '/tls.cert', 'rb').read()
